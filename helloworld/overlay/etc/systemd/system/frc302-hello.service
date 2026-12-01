@@ -1,0 +1,23 @@
+[Unit]
+Description=FRC 302 test package
+After=network.target
+
+[Service]
+Type=simple
+# Run unprivileged; the robot program also runs as 'systemcore'
+User=systemcore
+Group=systemcore
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-hello/server.py
+Restart=always
+RestartSec=5
+# Keep it off the robot program's cores/priority
+Nice=10
+CPUQuota=25%
+MemoryMax=64M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
