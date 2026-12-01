@@ -1,0 +1,7 @@
+*.ipk
+__pycache__/
+networktables.json
+art/out/
+
+# local notes with the robot Wi-Fi password
+pi.setup
