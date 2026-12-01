@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systemcore Terminal</title>
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1d21; color: #ddd; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #24272c; font-size: 14px; }
+  header b { color: #fff; }
+  #status { color: #9aa0a8; }
+  #status.ok { color: #34c759; }
+  #status.bad { color: #ff6b5e; }
+  button { background: #3a3f47; color: #eee; border: 0; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #4a505a; }
+  #term { flex: 1; min-height: 0; padding: 4px 0 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <b>Systemcore Terminal</b>
+  <span id="status">connecting…</span>
+  <span style="flex:1"></span>
+  <button id="reconnect" hidden>New session</button>
+</header>
+<div id="term"></div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script>
+  const term = new Terminal({
+    cursorBlink: true, fontSize: 14, scrollback: 5000,
+    fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace',
+    theme: { background: '#1b1d21' }
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(document.getElementById('term'));
+  fit.fit();
+
+  const statusEl = document.getElementById('status');
+  const button = document.getElementById('reconnect');
+  const enc = new TextEncoder();
+  let ws = null;
+
+  function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = cls || ''; }
+  function sendResize() {
+    if (ws && ws.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+  }
+
+  function connect() {
+    button.hidden = true;
+    setStatus('connecting…');
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { setStatus('connected', 'ok'); sendResize(); term.focus(); };
+    ws.onmessage = e => term.write(new Uint8Array(e.data));
+    ws.onclose = () => {
+      setStatus('session ended', 'bad');
+      term.write('\r\n\x1b[90m[session ended]\x1b[0m\r\n');
+      button.hidden = false;
+    };
+  }
+
+  term.onData(d => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d)); });
+  term.onBinary(d => {
+    if (ws && ws.readyState === WebSocket.OPEN)
+      ws.send(Uint8Array.from(d, c => c.charCodeAt(0)));
+  });
+  term.onResize(sendResize);
+  window.addEventListener('resize', () => fit.fit());
+  button.onclick = () => { term.reset(); connect(); };
+  connect();
+</script>
+</body>
+</html>

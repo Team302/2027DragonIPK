@@ -1,0 +1,15 @@
+[Unit]
+Description=FRC 302 browser terminal
+After=network.target
+
+[Service]
+Type=simple
+# root: /bin/login must run as root to switch to the user who signs in.
+# No sandboxing here on purpose: sessions are full logins (sudo, editing /etc, etc.).
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-terminal/terminal.py /etc/frc302-terminal.json
+Restart=always
+RestartSec=2
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

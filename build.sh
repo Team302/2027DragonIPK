@@ -16,6 +16,7 @@ if [ "${1:-all}" = all ]; then
 fi
 cd "$(dirname "$0")/$1"
 [ -f control/control ] || { echo "no control/control in $1" >&2; exit 1; }
+[ -d overlay ] || { echo "no overlay/ in $1 (not committed?)" >&2; exit 1; }
 NAME=$(awk -F': *' '/^Package:/{print $2}' control/control)
 VER=$(awk -F': *' '/^Version:/{print $2}' control/control)
 OUT="${NAME}_${VER}.ipk"
