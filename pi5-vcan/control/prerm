@@ -1,0 +1,5 @@
+#!/bin/sh
+# stop removes only the vcan interfaces this package created
+systemctl stop frc302-pi5-vcan.service 2>/dev/null || true
+systemctl disable frc302-pi5-vcan.service 2>/dev/null || true
+exit 0

@@ -1,0 +1,14 @@
+[Unit]
+Description=FRC 302 shutdown and reboot page
+After=network.target
+
+[Service]
+Type=simple
+# root: needed to ask systemd to power off or reboot
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-power/power.py /etc/frc302-power.json
+Restart=always
+RestartSec=2
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

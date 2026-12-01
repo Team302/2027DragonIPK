@@ -1,0 +1,13 @@
+Package: frc302-power
+Version: 0.1.0
+Description: Team 302 - clean shutdown and reboot buttons
+Section: development
+Priority: optional
+Maintainer: FRC Team 302
+Architecture: all
+Source: local
+X-Port: 9040
+X-Has-UI: true
+X-Auto-Start: true
+X-Services: frc302-power
+X-Icon-Path: /usr/share/frc302-power.png

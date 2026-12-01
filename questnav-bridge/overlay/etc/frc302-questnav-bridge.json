@@ -1,0 +1,23 @@
+{
+  "nt_server": "127.0.0.1",
+  "nt_port": 5810,
+  "source_table": "/QuestNav",
+  "output_table": "/QuestNavBridge",
+  "frame_period_s": 0.02,
+  "publish_hz": 50,
+  "stale_after_ms": 250,
+  "only_when_tracking": true,
+  "ui_port": 9011,
+  "outputs": [
+    {"topic": "X",          "source": "frame.x",               "type": "double"},
+    {"topic": "Y",          "source": "frame.y",               "type": "double"},
+    {"topic": "YawDeg",     "source": "frame.yaw_deg",         "type": "double"},
+    {"topic": "Pose2d",     "source": "frame.pose2d",          "type": "double[]"},
+    {"topic": "IsTracking", "source": "frame.is_tracking",     "type": "boolean"},
+    {"topic": "Battery",    "source": "device.battery_percent","type": "double"},
+    {"topic": "Status",     "source": "bridge.status",         "type": "string"},
+    {"topic": "PoseText",   "source": "frame.pose2d",          "type": "string",
+     "format": "x={0[0]:.2f} y={0[1]:.2f} yaw={0[2]:.1f}"},
+    {"topic": "Version",    "source": "version",               "type": "string"}
+  ]
+}
