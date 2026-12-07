@@ -1,0 +1,7 @@
+{
+  "port": 9020,
+  "bind": "",
+  "command": ["/bin/login"],
+  "max_sessions": 4,
+  "check_origin": true
+}

@@ -1,0 +1,13 @@
+Package: frc302-questnav-bridge
+Version: 0.1.2
+Description: Team 302 - republishes selected QuestNav protobuf fields as plain NetworkTables values
+Section: development
+Priority: optional
+Maintainer: FRC Team 302
+Architecture: all
+Source: local
+X-Port: 9011
+X-Has-UI: true
+X-Auto-Start: true
+X-Services: frc302-questnav-bridge
+X-Icon-Path: /usr/share/frc302-questnav-bridge.png

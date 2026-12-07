@@ -1,0 +1,13 @@
+Package: frc302-terminal
+Version: 0.1.0
+Description: Team 302 - browser terminal (login with a Systemcore account, same as ssh)
+Section: development
+Priority: optional
+Maintainer: FRC Team 302
+Architecture: all
+Source: local
+X-Port: 9020
+X-Has-UI: true
+X-Auto-Start: true
+X-Services: frc302-terminal
+X-Icon-Path: /usr/share/frc302-terminal.png

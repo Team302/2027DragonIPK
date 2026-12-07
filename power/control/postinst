@@ -1,0 +1,5 @@
+#!/bin/sh
+systemctl daemon-reload
+systemctl enable frc302-power.service
+systemctl restart frc302-power.service || echo "start failed: journalctl -u frc302-power"
+exit 0

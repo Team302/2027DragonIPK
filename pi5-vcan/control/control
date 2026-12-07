@@ -1,0 +1,12 @@
+Package: frc302-pi5-vcan
+Version: 0.1.5
+Description: Team 302 - virtual CAN buses can_s0..can_s4 so a Pi 5 running the Systemcore image behaves like a Systemcore (no-op on real hardware)
+Section: development
+Priority: optional
+Maintainer: FRC Team 302
+Architecture: all
+Source: local
+X-Has-UI: false
+X-Auto-Start: true
+X-Services: frc302-pi5-vcan
+X-Icon-Path: /usr/share/frc302-pi5-vcan.png
