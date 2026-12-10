@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Tuner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15171a;color:#e6e6e6;font:15px "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:#22262b}
+h1{font-size:18px;margin:0 8px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;align-content:start}
+figure{margin:0;background:#000;border:1px solid #3a3f47}
+figcaption{padding:6px 10px;background:#22262b}
+img{display:block;width:100%;min-height:120px}
+#original{cursor:crosshair}
+button,select,input[type=number],textarea{font:inherit;background:#2e3238;color:inherit;border:1px solid #4a505a;border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{background:#3a3f47}button.on{background:#0a6e8f}
+fieldset{border:1px solid #3a3f47;border-radius:6px;margin:0 0 12px;padding:8px 12px}
+.row{display:grid;grid-template-columns:54px minmax(0,1fr) 84px;gap:8px;align-items:center;margin:4px 0}
+.row input[type=number]{width:100%;padding:3px 6px}input[type=range]{width:100%;accent-color:#4fd1ff}
+#status{padding:0 16px;min-height:22px;margin-top:10px}#status.err{color:#ff9b94}
+table{border-collapse:collapse;margin:12px 0}td{padding:3px 12px 3px 0}
+textarea{width:100%;height:240px;font:13px Consolas,monospace}
+body.detect .hsv{display:none!important}body:not(.detect) .det{display:none!important}
+#classes{max-height:420px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;margin-top:8px}#classes label{display:block}
+#out{padding:0 16px 24px}.hint{color:#b3bac4;margin:4px 0}
+</style></head><body>
+<header><h1>CV Tuner</h1>
+<select id="cam" aria-label="Camera"></select>
+<button id="mHsv" class="on" aria-pressed="true">HSV</button><button id="mDet" aria-pressed="false">Detect</button>
+<button id="freeze">Freeze</button><button id="undo" class="hsv">Undo</button><button id="reset" class="hsv">Reset</button>
+<select id="presets" class="hsv" aria-label="Presets"></select><button id="load" class="hsv">Load</button><button id="save" class="hsv">Save preset</button><button id="del" class="hsv">Delete</button>
+<button id="export" class="hsv">Export</button></header>
+<div id="status" role="status"></div>
+<main><div><div id="views">
+<figure class="hsv"><figcaption>Original: click the target (Shift+click adds to the range)</figcaption><img id="original" alt="Camera image"></figure>
+<figure class="hsv"><figcaption>Mask</figcaption><img id="mask" alt="Color mask"></figure>
+<figure><figcaption><span class="hsv">Result: kept contours, largest boxed</span><span class="det">Detections (people in yellow)</span></figcaption><img id="result" alt="Detected contours"></figure>
+</div><table id="targets"></table>
+<p class="hint hsv">Lock exposure, gain and white balance in the Limelight page first, or the colors will drift.</p></div>
+<div id="controls" class="hsv"></div>
+<div class="det"><fieldset><legend>Confidence</legend><div class="row"><label for="conf">min</label>
+<input type="range" id="conf" min="0.1" max="0.95" step="0.05" value="0.5"><output id="confv">0.50</output></div></fieldset>
+<fieldset><legend>Show only (none ticked shows everything)</legend><button id="people">Person only</button> <button id="all">Everything</button><div id="classes"></div></fieldset>
+<p class="hint">Not a safety device: it will miss people. Robot code can read <code id="api"></code></p></div></main>
+<div id="out" class="hsv" hidden>
+<h2>Limelight color pipeline values</h2><p class="hint">Enter these in a Color pipeline. Close, but not identical: blur and solidity are only in the Python script.</p>
+<textarea id="values" readonly style="height:270px" aria-label="Limelight values"></textarea>
+<h2>Limelight Python pipeline</h2><p class="hint">Runs the same detector as this page. Paste into a Python pipeline.</p>
+<textarea id="script" readonly aria-label="Python script"></textarea><p><button id="dl">Download script</button></p></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const GROUPS=[["Hue (min above max wraps through red)","hue"],["Saturation","sat"],["Value","val"],
+ ["Clean-up (pixels)",["blur","erode","dilate"]],["Area (% of image)","area"],["Aspect (width / height)","aspect"],["Solidity (%)","solidity"]];
+let defs={},p={},frozen=null,last=null,busy=false,dirty=true,undo=[],next=0,mode="hsv";
+const store={get(){try{return JSON.parse(localStorage.getItem("cvtuner"))||{}}catch{return{}}},
+ set(v){try{localStorage.setItem("cvtuner",JSON.stringify(v));return true}catch{return false}}};
+function status(t,err){$("status").textContent=t;$("status").className=err?"err":""}
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+ const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+function build(){
+ for(const [title,g] of GROUPS){const f=document.createElement("fieldset"),l=document.createElement("legend");l.textContent=title;f.append(l);
+  for(const k of Array.isArray(g)?g:[g+"_min",g+"_max"]){const d=defs[k],row=document.createElement("div");row.className="row";
+   const name=document.createElement("label");name.textContent=k.endsWith("_min")?"min":k.endsWith("_max")?"max":k;name.htmlFor="n_"+k;
+   const r=document.createElement("input"),n=document.createElement("input");
+   r.type="range";n.type="number";r.id="r_"+k;n.id="n_"+k;r.setAttribute("aria-label",k);
+   for(const e of [r,n]){e.min=d.min;e.max=d.max;e.step=d.int?1:0.01}
+   r.onpointerdown=r.onfocus=n.onfocus=remember;
+   r.oninput=()=>set(k,+r.value);n.onchange=()=>set(k,+n.value);
+   row.append(name,r,n);f.append(row)}
+  $("controls").append(f)}}
+function set(k,v){const d=defs[k];p[k]=Math.min(d.max,Math.max(d.min,Number.isFinite(v)?v:d.default));show(k);dirty=true}
+function show(k){$("r_"+k).value=p[k];$("n_"+k).value=p[k]}
+function apply(q){for(const k in defs)set(k,typeof q[k]==="number"?q[k]:defs[k].default)}
+function remember(){const s=JSON.stringify(p);if(undo[undo.length-1]!==s){undo.push(s);if(undo.length>50)undo.shift()}}
+async function tick(){
+ const live=frozen===null,m=mode;
+ if(busy||document.hidden||Date.now()<next||!(live||dirty))return;
+ busy=true;dirty=false;const f0=frozen,c0=+$("cam").value;let wait=live?150:0;
+ try{const src=live?{cam:c0}:{frame:f0},j=await (m==="hsv"?post("/api/process",{...src,params:p}):post("/api/detect",{...src,confidence:+$("conf").value,classes:chosen()}));
+  if(frozen===f0&&+$("cam").value===c0&&mode===m){last=j;
+   if(m==="detect"){$("result").src="data:image/jpeg;base64,"+j.result;
+    status(`${live?"Live":"Frozen"}, ${j.width}x${j.height}, ${j.detections.length} found, ${j.ms} ms`);
+    table(j.detections.map(d=>[d.label,d.score,d.area,d.box.join(", ")]),["Object","Score","Area %","Box x, y, w, h"])}else{
+   for(const k of ["original","mask","result"])$(k).src="data:image/jpeg;base64,"+j[k];
+   status(`${live?"Live":"Frozen"}, ${j.width}x${j.height}, kept ${j.kept} of ${j.contours} contours, ${j.ms} ms`);
+   table(j.targets.map(x=>[x.area,x.aspect,x.solidity,x.box.join(", ")]),["Area %","Aspect","Solidity %","Box x, y, w, h"])}}
+  else dirty=true}
+ catch(e){status(e.message,true);wait=1000;if(e instanceof TypeError)dirty=true}
+ next=Date.now()+wait;busy=false}
+function table(ts,head){const t=$("targets");t.replaceChildren();if(!ts.length)return;
+ for(const row of [head,...ts]){
+  const tr=t.insertRow();for(const c of row)tr.insertCell().textContent=c}}
+$("original").onclick=async e=>{if(!last)return;const r=e.target.getBoundingClientRect(),add=e.shiftKey,f=last;
+ const x=Math.max(0,Math.min(f.width-1,Math.floor((e.clientX-r.left)/r.width*f.width))),y=Math.max(0,Math.min(f.height-1,Math.floor((e.clientY-r.top)/r.height*f.height)));
+ try{const q=(await post("/api/pick",{frame:f.frame,x,y})).params;remember();
+  if(add){for(const c of ["sat","val"]){q[c+"_min"]=Math.min(p[c+"_min"],q[c+"_min"]);q[c+"_max"]=Math.max(p[c+"_max"],q[c+"_max"])}
+   Object.assign(q,joinHue(p.hue_min,p.hue_max,q.hue_min,q.hue_max))}
+  apply({...p,...q})}catch(err){status(err.message,true)}};
+// smallest hue arc covering both arcs, going either way round the circle
+function joinHue(a0,a1,b0,b1){const len=(s,e)=>((e-s)%180+180)%180,
+ covers=(s,e,x0,x1)=>len(s,x0)+len(x0,x1)<=len(s,e);
+ const ok=[[a0,a1],[b0,b1],[a0,b1],[b0,a1]].filter(([s,e])=>covers(s,e,a0,a1)&&covers(s,e,b0,b1)).sort((m,n)=>len(...m)-len(...n));
+ const [s,e]=ok[0]||[0,179];return{hue_min:s,hue_max:e}}
+$("freeze").onclick=async()=>{if(frozen!==null)frozen=null;
+ else if(last){const id=last.frame,c=$("cam").value;try{await post("/api/process",{frame:id,pin:true,params:p});if($("cam").value===c)frozen=id}catch(e){status(e.message,true)}}
+ ui();dirty=true};
+const chosen=()=>[...document.querySelectorAll("#classes input:checked")].map(e=>e.value);
+function setMode(m){mode=m;document.body.classList.toggle("detect",m==="detect");$("result").removeAttribute("src");table([]);
+ for(const [id,on] of [["mHsv",m==="hsv"],["mDet",m==="detect"]]){$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on)}dirty=true;next=0}
+$("mHsv").onclick=()=>setMode("hsv");$("mDet").onclick=()=>setMode("detect");
+$("conf").oninput=()=>{$("confv").textContent=(+$("conf").value).toFixed(2);dirty=true};
+function only(...names){for(const e of document.querySelectorAll("#classes input"))e.checked=names.includes(e.value);dirty=true}
+$("people").onclick=()=>only("person");$("all").onclick=()=>only();
+function ui(){$("api").textContent=`/api/detections?cam=${$("cam").value}&class=person`;$("freeze").textContent=frozen===null?"Freeze":"Go live";$("freeze").classList.toggle("on",frozen!==null)}
+$("cam").onchange=()=>{frozen=null;last=null;ui();dirty=true;next=0;table([]);for(const k of ["original","mask","result"])$(k).removeAttribute("src")};
+$("undo").onclick=()=>{let s=undo.pop();if(s===JSON.stringify(p))s=undo.pop();if(s)apply(JSON.parse(s))};
+$("reset").onclick=()=>{remember();apply({})};
+function presets(sel){const v=store.get(),s=$("presets");s.replaceChildren();
+ for(const n of ["",...Object.keys(v).sort()]){const o=document.createElement("option");o.value=n;o.textContent=n||"Presets";s.append(o)}s.value=sel||""}
+$("save").onclick=()=>{const n=(prompt("Preset name")||"").trim();if(!n)return;const v=store.get();v[n]={...p};
+ status(store.set(v)?`Saved "${n}" in this browser`:"This browser would not save it");presets(n)};
+$("load").onclick=()=>{const q=store.get()[$("presets").value];if(q){remember();apply(q)}};
+$("del").onclick=()=>{const n=$("presets").value;if(!n||!confirm(`Delete preset "${n}"?`))return;const v=store.get();delete v[n];store.set(v);presets()};
+$("export").onclick=async()=>{try{const j=await post("/api/export",{params:p,width:last?last.width:640});
+ $("values").value=JSON.stringify(j.limelight,null,2);$("script").value=j.script;$("out").hidden=false;$("out").scrollIntoView()}catch(e){status(e.message,true)}};
+$("dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("script").value],{type:"text/x-python"}));a.download="cv_pipeline.py";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+(async()=>{try{const j=await (await fetch("/api/cameras")).json();defs=j.params;build();apply({});presets();
+ for(const c of j.cameras){const o=document.createElement("option");o.value=c.cam;o.textContent=`${c.cam}: ${c.name||"no camera"}`;$("cam").append(o)}
+ for(const n of j.classes){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=n;c.onchange=()=>{dirty=true};l.append(c," "+n);$("classes").append(l)}
+ const first=j.cameras.find(c=>c.name);if(first)$("cam").value=first.cam;
+ ui();setInterval(tick,40)}catch(e){status("Could not reach the tuner: "+e.message,true)}})();
+</script></body></html>

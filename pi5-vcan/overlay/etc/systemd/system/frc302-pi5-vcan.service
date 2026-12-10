@@ -1,11 +1,15 @@
 [Unit]
 Description=FRC 302 virtual CAN buses for Pi 5 (Systemcore stand-in)
 DefaultDependencies=no
-After=systemd-modules-load.service
+# local-fs: the boot-loop counter in /var/lib must be writable at start and still mounted at stop
+After=systemd-modules-load.service local-fs.target
 # Systemcore's canbuswatchdog treats a bus it first sees as down as "intentionally down" and
 # leaves it that way, so the vcans must already exist and be up before it starts.
-Before=network-pre.target multi-user.target canbuswatchdog.service
+Before=network-pre.target multi-user.target limelight_canbuswatchdog.service
 Wants=network-pre.target
+# DefaultDependencies=no drops these; without them ExecStop (which marks a clean shutdown) never runs
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Service]
 Type=oneshot

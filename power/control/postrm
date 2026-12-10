@@ -1,4 +1,6 @@
 #!/bin/sh
 systemctl daemon-reload
 systemctl reset-failed frc302-power.service 2>/dev/null || true
+# shutdown history in /var/lib/frc302-power is kept unless purged
+[ "$1" = purge ] && rm -rf /var/lib/frc302-power
 exit 0

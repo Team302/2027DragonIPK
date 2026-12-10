@@ -1,8 +1,10 @@
 #!/bin/sh
 # daemon-reload also runs our generator, which overrides limelight_canbusprocess on a Pi 5 only
+# (and not while boot-loop safe mode is latched)
 systemctl daemon-reload
-systemctl enable frc302-pi5-vcan.service
+systemctl enable frc302-pi5-vcan.service frc302-pi5-vcan-stable.timer frc302-pi5-vcan-status.service
 systemctl restart frc302-pi5-vcan.service || echo "start failed: journalctl -u frc302-pi5-vcan"
+systemctl restart frc302-pi5-vcan-stable.timer frc302-pi5-vcan-status.service
 if [ -e /run/systemd/generator/limelight_canbusprocess.service.d/50-frc302-pi5-vcan.conf ]; then
     systemctl reset-failed limelight_canbusprocess.service 2>/dev/null
     systemctl restart limelight_canbusprocess.service || echo "limelight_canbusprocess failed: journalctl -u limelight_canbusprocess"

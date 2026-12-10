@@ -1,0 +1,4 @@
+nanodet.onnx is object_detection_nanodet_2022nov.onnx (NanoDet-Plus-m-1.5x 416, COCO classes), unmodified, from
+https://huggingface.co/opencv/opencv_zoo/tree/main/models/object_detection_nanodet (Apache 2.0, see LICENSE).
+sha256 4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186
+Original project: https://github.com/RangiLyu/nanodet

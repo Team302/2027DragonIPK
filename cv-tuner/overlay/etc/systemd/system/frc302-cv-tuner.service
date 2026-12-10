@@ -1,0 +1,22 @@
+[Unit]
+Description=FRC 302 OpenCV tuner
+After=network.target
+
+[Service]
+Type=simple
+User=systemcore
+Group=systemcore
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-cv-tuner/tuner.py /etc/frc302-cv-tuner.json
+Restart=always
+RestartSec=2
+# Keep it off the robot program's cores/priority
+Nice=10
+CPUQuota=75%
+MemoryMax=384M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

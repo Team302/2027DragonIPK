@@ -1,0 +1,6 @@
+[Unit]
+Description=FRC 302 pi5-vcan: mark this boot stable (resets the failed-boot counter)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/frc302-pi5-vcan/vcan.sh mark-stable

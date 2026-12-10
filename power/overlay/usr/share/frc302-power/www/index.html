@@ -8,10 +8,14 @@ button:disabled{opacity:.4;cursor:default}
 #off{--c:#c0392b}#re{--c:#3d5a80}
 input{box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #666;background:#15171a;color:#eee;font-size:18px;text-align:center}
 #msg{min-height:5em;white-space:pre-line}
+#last{margin-top:8px;padding:10px 12px;border-radius:8px;font-size:14px;text-align:left;background:#15171a;border-left:4px solid #777}
+#last.ok{border-color:#3fa34d}#last.warn{border-color:#d4a017}#last.bad{border-color:#c0392b}
+#last b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#aaa}
 </style></head><body><main><h1>Systemcore power</h1><p>Disable the robot first, then press and hold.</p>
 <input id="pin" type="password" autocomplete="off" placeholder="PIN" aria-label="PIN" hidden>
 <button id="off">Hold to shut down</button><button id="re">Hold to reboot</button>
-<p id="msg" role="status"></p></main><script>
+<p id="msg" role="status"></p>
+<div id="last" hidden><b>How the last boot ended</b><span></span></div></main><script>
 const $ = i => document.getElementById(i), msg = t => $("msg").textContent = t;
 const lockAll = v => { $("off").disabled = $("re").disabled = v; };
 async function request(url, opts) {
@@ -20,8 +24,17 @@ async function request(url, opts) {
   finally { clearTimeout(t); }
 }
 const status = async () => (await request("/api/status"))[1];
+function showLast(l) {
+  if (!l) return;
+  $("last").hidden = false;
+  $("last").className = l.level || "";
+  $("last").querySelector("span").textContent = l.text;
+}
 status().then(s => {
   $("pin").hidden = !s.pin_required;
+  showLast(s.last_shutdown);
+  // the previous boot's summary is worked out in the background right after boot
+  if (!s.last_shutdown) setTimeout(() => status().then(t => showLast(t.last_shutdown)).catch(() => {}), 5000);
   if (s.pending) { lockAll(true); watch(s.pending); }
 }).catch(() => msg("Could not reach Systemcore."));
 async function watch(verb) {

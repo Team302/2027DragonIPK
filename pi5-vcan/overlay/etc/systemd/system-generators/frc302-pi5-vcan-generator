@@ -11,6 +11,11 @@ case "$model" in
     *"$REQUIRE_MODEL"*) ;;
     *) exit 0 ;;
 esac
+# Boot-loop safe mode (latched by vcan.sh after repeated watchdog resets) or manual off switch:
+# leave Limelight's units alone, so only the vcans get created. Read-only here: / may not be writable yet.
+if [ -e "${VCAN_STATE:-/var/lib/frc302-pi5-vcan}/safe-mode" ] || [ -e "${DISABLE_FILE:-/etc/frc302-pi5-vcan.disable}" ]; then
+    exit 0
+fi
 
 d="$out/limelight_canbusprocess.service.d"
 mkdir -p "$d"

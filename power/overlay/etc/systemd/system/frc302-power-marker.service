@@ -1,0 +1,18 @@
+[Unit]
+Description=FRC 302 power: note that shutdown got past stopping services
+# Stops late: after sysinit.target, so after every normal service, but before /var is unmounted.
+DefaultDependencies=no
+After=local-fs.target
+RequiresMountsFor=/var/lib
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/bin/python3 /usr/local/bin/frc302-power/power.py --mark-stopped /etc/frc302-power.json
+TimeoutStopSec=10
+
+[Install]
+WantedBy=sysinit.target

@@ -1,5 +1,7 @@
 #!/bin/sh
 systemctl daemon-reload
-systemctl enable frc302-power.service
+# marker: its ExecStop records that a shutdown got past stopping services
+systemctl enable frc302-power.service frc302-power-marker.service
+systemctl start frc302-power-marker.service
 systemctl restart frc302-power.service || echo "start failed: journalctl -u frc302-power"
 exit 0

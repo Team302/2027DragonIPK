@@ -84,8 +84,33 @@ interface that already exists and is not a vcan, so it's harmless on a real Syst
     ./build.sh pi5-vcan                       # -> pi5-vcan/frc302-pi5-vcan_<ver>.ipk
     /usr/local/bin/frc302-pi5-vcan/vcan.sh status
 
-Settings in `/etc/frc302-pi5-vcan.conf` (interface names, CAN FD on/off, board check).
-Needs the kernel's `vcan` module: check with `modinfo vcan` before installing.
+Settings in `/etc/frc302-pi5-vcan.conf` (interface names, CAN FD on/off, board check, `HEARTBEAT`,
+`MAX_FAILED_BOOTS`). Needs the kernel's `vcan` module: check with `modinfo vcan` before installing.
+Status page: http://robot.local:9050 (JSON at `/api/status`).
+
+`robot_heartbeat` creates `/dev/mrccan`, which `MrcCommDaemon` (the Driver Station link, port 1740) and CTRE
+Phoenix need. Its `can_sender` helper grabs every `can_s*` that exists when it loads, sends a frame on each every
+20 ms, and refuses to load if there are none. Loaded after the vcans (0.1.4/0.1.5), the Pi 5 froze within minutes.
+So at boot (`HEARTBEAT=1`) pi5-vcan first creates a decoy bus, `can_s9` (`HEARTBEAT_DUMMY`), keeps it down,
+and loads the module. It grabs only the decoy and never sends anything, and the real buses are created after
+that. `vcan.sh status` should show `frames_sent=0` everywhere and the decoy `down`. If the buses already
+exist (e.g. installed on a running Pi), loading waits for the next reboot.
+
+A vcan never reports its link state, so Linux shows it as `unknown` even while it's up. A real bus shows `up`,
+and that is what Systemcore's system page, `robot.service` and `canbuswatchdog` check for. So after bringing the
+buses up, `operup.py` sets their link state to `up` through rtnetlink. The kernel only allows that change from
+`unknown`, never for a bus that is really down. `vcan.sh status` shows it as `link=up`.
+
+**Boot-loop guard:** a boot counts as failed when it neither reached 5 minutes uptime nor shut down
+cleanly, and the bootloader reports a watchdog reset (`/proc/device-tree/chosen/bootloader/rsts` bit 0x20).
+Normal reboots and pulled batteries don't count. After `MAX_FAILED_BOOTS` (3) in a row, safe mode
+latches: only the vcans are created, with no Limelight overrides and no heartbeat. The status page turns red.
+Safe mode stays on across reboots, upgrades and reinstalls until you clear it:
+
+    sudo /usr/local/bin/frc302-pi5-vcan/vcan.sh clear-safe-mode && sudo reboot
+
+Manual off switch: `sudo touch /etc/frc302-pi5-vcan.disable` (same as safe mode until you delete it).
+History: `/var/lib/frc302-pi5-vcan/boots.log`.
 
 ## terminal
 Browser terminal at http://robot.local:9020 (xterm.js, bundled so it works offline).
@@ -125,6 +150,23 @@ It does not check whether the robot is enabled: disable it first.
 
 Settings in `/etc/frc302-power.json`: `port`, `bind`, `pin`. With no PIN (the default), anyone on the robot's
 network can shut it down. After changing settings: `sudo systemctl restart frc302-power`.
+
+The page also shows **how the last boot ended**. Pressing a button writes a record right away (who, when,
+uptime). A small service, `frc302-power-marker`, notes when a shutdown gets past stopping services. On the next boot
+both are combined with the previous boot's last log line:
+- finished cleanly
+- did not finish, with the line it was stuck on
+- clean but from somewhere else (ssh, the web UI)
+- power cut
+- watchdog reset
+
+History: `/var/lib/frc302-power/shutdowns.log`.
+
+## Reference: SPARK CAN protocol
+`docs/spark-can/` explains how REV SPARK MAX/Flex controllers talk on CAN, from our own captures. It includes:
+- REV's frame database (`spark.public.dbc`, BSD-3)
+- ID layout, startup handshake, status frames and links
+- a `candump` log decoder
 
 ## Icons
 Card icons (845x480 PNG) are drawn by `art/*.py` and rendered with headless Edge (Windows):

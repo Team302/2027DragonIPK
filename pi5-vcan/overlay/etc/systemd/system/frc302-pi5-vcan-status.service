@@ -1,0 +1,15 @@
+[Unit]
+Description=FRC 302 pi5-vcan status page (port 9050)
+After=network.target
+
+[Service]
+User=systemcore
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-pi5-vcan/status.py
+Restart=on-failure
+RestartSec=5
+Nice=10
+CPUQuota=10%
+MemoryMax=32M
+
+[Install]
+WantedBy=multi-user.target

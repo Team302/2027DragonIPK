@@ -1,0 +1,9 @@
+[Unit]
+Description=FRC 302 pi5-vcan: mark this boot stable after 5 minutes (boot-loop guard)
+
+[Timer]
+OnBootSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

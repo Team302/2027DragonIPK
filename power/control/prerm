@@ -1,4 +1,5 @@
 #!/bin/sh
 systemctl stop frc302-power.service 2>/dev/null || true
-systemctl disable frc302-power.service 2>/dev/null || true
+systemctl disable frc302-power.service frc302-power-marker.service 2>/dev/null || true
+# not stopped: stopping it now would write a "services stopped" note for a boot that isn't ending
 exit 0

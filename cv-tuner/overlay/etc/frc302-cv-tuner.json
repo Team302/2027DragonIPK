@@ -1,0 +1,6 @@
+{
+  "port": 9030,
+  "bind": "",
+  "stream_host": "127.0.0.1",
+  "work_width": 640
+}

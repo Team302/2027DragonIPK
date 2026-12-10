@@ -1,6 +1,6 @@
 Package: frc302-power
-Version: 0.1.0
-Description: Team 302 - clean shutdown and reboot buttons
+Version: 0.1.1
+Description: Team 302 - clean shutdown and reboot buttons, with a record of how each boot ended
 Section: development
 Priority: optional
 Maintainer: FRC Team 302

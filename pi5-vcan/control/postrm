@@ -1,4 +1,7 @@
 #!/bin/sh
 systemctl daemon-reload
-systemctl reset-failed frc302-pi5-vcan.service 2>/dev/null || true
+systemctl reset-failed frc302-pi5-vcan.service frc302-pi5-vcan-status.service 2>/dev/null || true
+# Boot-loop counter / safe-mode latch in /var/lib/frc302-pi5-vcan: kept across upgrades, removes and
+# reinstalls, so putting back a build that looped doesn't loop again. Only 'opkg remove --purge' deletes it.
+[ "$1" = purge ] && rm -rf /var/lib/frc302-pi5-vcan
 exit 0
