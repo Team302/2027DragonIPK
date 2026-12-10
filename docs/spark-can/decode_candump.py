@@ -21,7 +21,7 @@ TYPES = {0: "broadcast", 1: "robot-ctrl", 2: "motor-ctrl", 3: "relay", 4: "gyro"
 MFRS = {0: "broadcast", 1: "NI", 2: "LM", 3: "DEKA", 4: "CTRE", 5: "REV", 6: "Grapple", 7: "MindSensors",
         8: "TeamUse", 9: "Kauai", 10: "Copperforge", 11: "PWF", 12: "Studica", 13: "TheThriftyBot",
         14: "ReduxRobotics", 15: "AndyMark", 16: "VividHosting"}
-LINE = re.compile(r"\((\d+\.\d+)\) (\S+) ([0-9A-Fa-f]+)#(#?)([0-9A-Fa-f]*)")
+LINE = re.compile(r"\((\d+\.\d+)\) (\S+) ([0-9A-Fa-f]+)#(R\d*|#?[0-9A-Fa-f]*)")
 
 
 def load_dbc(path):
@@ -61,8 +61,11 @@ def main():
     for line in open(a.log):
         m = LINE.match(line)
         if m:
-            ts, _, cid, fd, data = m.groups()
-            frames.append((float(ts), int(cid, 16), bytes.fromhex(data[1:] if fd else data)))
+            ts, _, cid, data = m.groups()
+            if data.startswith("R"):  # remote frame (RTR): a request, no data; shown as len "R<n>"
+                frames.append((float(ts), int(cid, 16), "R" + (data[1:] or "0")))
+            else:
+                frames.append((float(ts), int(cid, 16), bytes.fromhex(data[1:] if data.startswith("#") else data)))
     if not frames:
         raise SystemExit("no candump -L lines found")
     t0, t1 = frames[0][0], frames[-1][0]
@@ -72,13 +75,13 @@ def main():
     for ts, cid, d in frames:
         e = seen.setdefault(cid, {"n": 0, "first": ts, "lens": set(), "data": collections.Counter()})
         e["n"] += 1
-        e["lens"].add(len(d))
-        e["data"][d.hex()] += 1
+        e["lens"].add(d if isinstance(d, str) else len(d))
+        e["data"][d if isinstance(d, str) else d.hex()] += 1
     print(f"{'id':>8} {'count':>6} {'Hz':>6} {'first':>7} {'len':<5} {'diff':>4}  {'most common':<16}  decoded")
     for cid, e in sorted(seen.items()):
         t, mfr, api, dev = fields(cid)
         frame = dbc.get(cid & ~0x3F, {}).get("name", "") if mfr == 5 else ""
-        print(f"{cid:08X} {e['n']:6d} {e['n'] / span:6.1f} {e['first'] - t0:7.2f} {','.join(map(str, sorted(e['lens']))):<5}"
+        print(f"{cid:08X} {e['n']:6d} {e['n'] / span:6.1f} {e['first'] - t0:7.2f} {','.join(sorted(map(str, e['lens']))):<5}"
               f" {len(e['data']):4d}  {e['data'].most_common(1)[0][0]:<16}  "
               f"{TYPES.get(t, t)}/{MFRS.get(mfr, mfr)} api={api:#05x} dev={dev} {frame}")
     for h in a.api:

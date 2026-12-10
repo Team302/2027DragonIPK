@@ -162,6 +162,31 @@ both are combined with the previous boot's last log line:
 
 History: `/var/lib/frc302-power/shutdowns.log`.
 
+## spark-emu
+Emulated REV SPARK MAX/Flex controllers on the pi5-vcan buses, so robot code that uses REVLib finds its
+motors on a Pi 5. Without it, REVLib logs `Unable to get periodic status 0` and `not a SPARK MAX (is 0)`.
+The status page is at http://robot.local:9060.
+
+    ./build.sh spark-emu                      # -> spark-emu/frc302-spark-emu_<ver>.ipk
+
+After installing, restart the robot program so REVLib finds the devices. The emulator:
+- **Answers REVLib's handshake.** That covers firmware version (26.1.0; REVLib accepts 26–28), product ID (`0x2158` = MAX, `0x2159` = Flex), parameter reads, writes and types, reset and persist, status enables, motor interface and temperatures.
+- **Sends `STATUS_0`–`STATUS_9`** at the periods REVLib sets. `STATUS_0`–`STATUS_2` are on by default; REVLib turns the others on.
+- **Runs a motor model** for each device. It's a DC motor (NEO for MAX, Vortex for Flex), with no load beyond a time constant. Duty cycle, voltage and current commands drive it directly. Velocity, position, smart motion and MAXMotion commands run a PID using the gains and conversion factors the robot code configured, without motion profiling. Followers copy their leader, inverted if configured. Output drops to 0 when commands stop for 200 ms. Encoders report through `STATUS_2`.
+
+Settings are in `/etc/frc302-spark-emu.json`. `buses` maps each bus to its device IDs per model. After changing settings, run `sudo systemctl restart frc302-spark-emu`.
+
+**Safety.** The emulator never answers on real CAN hardware (`require_vcan`: an interface with `/sys/class/net/<if>/device` is refused), so it can't fight real SPARKs on a Systemcore.
+
+**Not emulated:**
+- enable/disable (the robot code already sends 0 while disabled)
+- limit switches, absolute, alternate and analog sensors (they read 0)
+- faults
+- changing CAN IDs
+- firmware updates
+
+Requests it doesn't handle are listed on the page and in `journalctl -u frc302-spark-emu`. The protocol notes are in `docs/spark-can/`.
+
 ## Reference: SPARK CAN protocol
 `docs/spark-can/` explains how REV SPARK MAX/Flex controllers talk on CAN, from our own captures. It includes:
 - REV's frame database (`spark.public.dbc`, BSD-3)

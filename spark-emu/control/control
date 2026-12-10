@@ -1,0 +1,14 @@
+Package: frc302-spark-emu
+Version: 0.1.2
+Description: Team 302 - emulated REV SPARK MAX/Flex motor controllers on virtual CAN, so robot code sees working motors on a Pi 5 (refuses real CAN hardware)
+Section: development
+Priority: optional
+Maintainer: FRC Team 302
+Architecture: all
+Source: local
+Depends: frc302-pi5-vcan
+X-Port: 9060
+X-Has-UI: true
+X-Auto-Start: true
+X-Services: frc302-spark-emu
+X-Icon-Path: /usr/share/frc302-spark-emu.png

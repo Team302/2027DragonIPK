@@ -1,0 +1,14 @@
+[Unit]
+Description=FRC 302 SPARK MAX/Flex emulator on virtual CAN (status page port 9060)
+After=frc302-pi5-vcan.service network.target
+Before=robot.service
+
+[Service]
+User=systemcore
+ExecStart=/usr/bin/python3 /usr/local/bin/frc302-spark-emu/spark_emu.py /etc/frc302-spark-emu.json
+Restart=always
+RestartSec=2
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

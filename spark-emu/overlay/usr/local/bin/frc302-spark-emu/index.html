@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPARK emulator</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 20px; background: #15181c; color: #e6e9ee; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #9aa3ad; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 18px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #2a2f36; white-space: nowrap; }
+  th { color: #9aa3ad; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  .bar { position: relative; width: 120px; height: 10px; background: #252a31; border-radius: 5px; display: inline-block; vertical-align: middle; }
+  .bar i { position: absolute; top: 0; height: 10px; border-radius: 5px; background: #4fd1ff; }
+  .bar::after { content: ""; position: absolute; left: 60px; top: -2px; width: 1px; height: 14px; background: #6b737d; }
+  .muted { color: #7c8590; }
+  .warn { color: #ffcc00; }
+  .ok { color: #34c759; }
+  pre { background: #1d2126; padding: 10px; border-radius: 6px; max-height: 300px; overflow: auto; margin: 0; }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+</style>
+</head>
+<body>
+<h1>SPARK emulator</h1>
+<div class="sub" id="sub">loading…</div>
+<table>
+  <thead><tr><th>Bus</th><th>ID</th><th>Model</th><th>Mode</th><th class="num">Setpoint</th><th>Applied</th>
+    <th class="num">Motor RPM</th><th class="num">Position</th><th class="num">Velocity</th><th class="num">Amps</th>
+    <th class="num">Rx / Tx</th><th>Handshake</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<h2>Requests the emulator doesn't handle yet</h2>
+<div id="unknown" class="muted">none</div>
+<h2>Events</h2>
+<pre id="events"></pre>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function bar(v) {
+  const w = Math.min(Math.abs(v), 1) * 60, left = v >= 0 ? 60 : 60 - w;
+  return `<span class="bar"><i style="left:${left}px;width:${w}px"></i></span> ${(v * 100).toFixed(0)}%`;
+}
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/status", {cache: "no-store"})).json();
+    const buses = Object.entries(s.buses).map(([b, st]) =>
+      `${esc(b)}: <span class="${st === "emulating" ? "ok" : "warn"}">${esc(st)}</span>`).join(", ");
+    document.getElementById("sub").innerHTML = `Firmware ${esc(s.firmware)} · up ${s.uptime_s} s · ${buses}`;
+    document.getElementById("rows").innerHTML = s.devices.map(d => `<tr>
+      <td>${esc(d.bus)}</td><td>${d.id}</td><td>${esc(d.model)}</td>
+      <td class="${d.mode.includes("timed out") ? "warn" : d.mode === "none" ? "muted" : ""}">${
+        d.following !== null ? "following #" + d.following : esc(d.mode)}</td>
+      <td class="num">${d.setpoint}</td><td>${bar(d.applied)}</td>
+      <td class="num">${d.rpm}</td><td class="num">${d.position}</td><td class="num">${d.velocity}</td>
+      <td class="num">${d.amps}</td><td class="num">${d.rx} / ${d.tx}</td>
+      <td class="muted">${d.answered.length ? esc(d.answered.join(", ")) : "waiting for REVLib"}</td></tr>`).join("");
+    document.getElementById("unknown").innerHTML = s.unknown.length
+      ? s.unknown.map(u => `api ${esc(u.api)} len ${u.len} ×${u.count}`).join("<br>") : "none";
+    document.getElementById("events").textContent = s.events.slice().reverse().join("\n");
+  } catch (e) {
+    document.getElementById("sub").textContent = "can't reach the emulator: " + e;
+  }
+}
+refresh();
+setInterval(refresh, 500);
+</script>
+</body>
+</html>

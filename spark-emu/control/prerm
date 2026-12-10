@@ -1,0 +1,4 @@
+#!/bin/sh
+systemctl stop frc302-spark-emu.service 2>/dev/null || true
+systemctl disable frc302-spark-emu.service 2>/dev/null || true
+exit 0

@@ -15,6 +15,7 @@ $icons = [ordered]@{
     "terminal.py"        = "terminal\overlay\usr\share\frc302-terminal.png"
     "cv_tuner.py"        = "cv-tuner\overlay\usr\share\frc302-cv-tuner.png"
     "power.py"           = "power\overlay\usr\share\frc302-power.png"
+    "spark_emu.py"       = "spark-emu\overlay\usr\share\frc302-spark-emu.png"
 }
 $edgeProfile = Join-Path ([IO.Path]::GetTempPath()) "frc302-icon-edge"
 foreach ($script in $icons.Keys) {

@@ -1,0 +1,11 @@
+{
+  "buses": {
+    "can_s0": {"max": [0, 1, 2, 3, 4, 5], "flex": []}
+  },
+  "firmware": "26.1.0",
+  "command_timeout_ms": 200,
+  "bus_voltage": 12.0,
+  "port": 9060,
+  "require_vcan": true,
+  "log_unknown": true
+}

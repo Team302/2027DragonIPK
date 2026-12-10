@@ -30,8 +30,9 @@ bits 5-0    device number  the SPARK's CAN ID, 0-62 (63 = broadcast)
 
 So `0x0205B803` = motor controller, REV, API `0x2e0` (`STATUS_0`), device 3. The DBC lists every frame with
 device number 0, so to get the ID for device *n*, OR the DBC ID (minus bit 31, which only marks it as extended) with *n*.
-A request and its reply use the **same ID**. For example, `GET_FIRMWARE_VERSION` is sent empty and answered
-with 8 bytes on that same ID.
+A request and its reply use the **same ID**. REVLib sends every "get" request as a CAN **remote frame (RTR)**
+of length 8, shown by `candump` as `02052600#R8`. The SPARK answers with an 8-byte data frame on that same ID.
+For example, `GET_FIRMWARE_VERSION` works this way.
 
 ## What REVLib sends (from our captures)
 
@@ -43,8 +44,8 @@ At startup, about 2.2 s after the robot program starts, for each device in turn:
 | API | REV name | Data | Reply the SPARK sends |
 |---|---|---|---|
 | `0x002` to IDs 1-62, once | `DUTY_CYCLE_SETPOINT` | all zero | none (a zero command to every possible ID) |
-| `0x098` | `GET_FIRMWARE_VERSION` | empty (retried 6×) | same ID, 8 bytes: `MAJOR` u8, `MINOR` u8, `BUILD` u16 big-endian (DBC start bit 23, Motorola), `DEBUG_BUILD` u8, `HW_REV` u8, 2 reserved |
-| `0x13d` | `READ_PARAMETER_154_AND_155` | empty (retried 12×) | same ID, 8 bytes: two 32-bit values. REV's comment: SPARK MAX did not support this read in v25.0.0-prerelease.4 |
+| `0x098` | `GET_FIRMWARE_VERSION` | remote frame `#R8` (retried 6×) | same ID, 8 bytes: `MAJOR` u8, `MINOR` u8, `BUILD` u16 big-endian (DBC start bit 23, Motorola), `DEBUG_BUILD` u8, `HW_REV` u8, 2 reserved |
+| `0x13d` | `READ_PARAMETER_154_AND_155` | remote frame `#R8` (retried 12×) | same ID, 8 bytes: two 32-bit values. REV's comment: SPARK MAX did not support this read in v25.0.0-prerelease.4 |
 | `0x015` | `RESET_SAFE_PARAMETERS` | `c48d` (16-bit magic number, 0x8DC4) | `RESET_SAFE_PARAMETERS_RESPONSE` (API `0x016`), 1 byte `RESULT_CODE`. This is `configure(..., kResetSafeParameters, ...)` in robot code. |
 
 While running, about every 20 ms per commanded device:
@@ -68,7 +69,7 @@ These are status frames, sent periodically from each device. Firmware 25+ uses `
 
 | API | Name | Contents |
 |---|---|---|
-| `0x2e0` | `STATUS_0` | applied output int16 ×3.082e-5 (bits 0-15); bus voltage u12 ×0.0073260 V (16-27); current u12 ×0.0366300 A (28-39); motor temperature u8 °C (40-47); limit-reached bits for hard forward/reverse and soft forward/reverse (48-51); inverted (52); primary heartbeat lock (53) |
+| `0x2e0` | `STATUS_0` | applied output int16 ×3.082e-5 (bits 0-15); bus voltage u12 ×0.0073260 V (16-27); current u12 ×0.0366300 A (28-39); motor temperature u8 °C (40-47); limit-reached bits for hard forward/reverse and soft forward/reverse (48-51); inverted (52); primary heartbeat lock (53); **SPARK model, 4 bits (54-57): 1 = Flex, 2 = MAX**. The public DBC calls bits 54-63 reserved, but REVLib 2027 reads the model there and logs `Received invalid model 0 in status 0` if it's missing. |
 | `0x2e1` | `STATUS_1` | active faults (bits 0-7), warnings (16-23), sticky faults (24-31), sticky warnings (40-47), is-follower (48) |
 | `0x2e2` | `STATUS_2` | primary encoder velocity float32 (bytes 0-3), position float32 (bytes 4-7). This is what `GetEncoder()` reads. |
 | `0x2e3` | `STATUS_3` | analog sensor |
@@ -87,6 +88,27 @@ Other frames to know about:
 - follower start and stop, with their responses (`0x1f1`, `0x1f3`)
 
 The DBC has the full layout of each; `python decode_candump.py log --api <hex>` prints it.
+
+## How REVLib identifies a SPARK (from REVLib 2027.0.0-alpha-6's driver)
+
+- **Firmware:** `GET_FIRMWARE_VERSION` must answer major 26-28, i.e. (major<<24 | minor<<16 | build) > `0x19FFFFFF`,
+  and major ≤ 28. Older firmware gives "too old"; newer gives "too new".
+- **Product ID:** parameter 155 must be `0x2158` (SPARK MAX) or `0x2159` (SPARK Flex). Anything else gives
+  "which is not a SPARK MAX (is 0)".
+- **`STATUS_0` model field:** bits 54-57 must match.
+- **Status periods:** after creating a device, REVLib reads parameters 158-165, 199 and 224 (`Status0Period`-`Status9Period`).
+- **Parameter types:** codes are int32 0, uint32 1, float 2, bool 3.
+
+Parameter IDs and types are in REVLib's `rev/config/SparkParameters.h`.
+
+## Followers
+
+`config.Follow(leader, inverted)` writes `FollowerModeLeaderId` (194) and `FollowerModeIsInverted` (195), then
+sends `START_FOLLOWER_MODE`. A following SPARK ignores setpoints sent to it until `STOP_FOLLOWER_MODE`.
+Parameter 194 is the plain leader device number (seen on the bus: `Follow(2, true)` writes `0x2`). **0 means "not
+following":** `Follow(0, true)` writes 0 and REVLib then sends `STOP_FOLLOWER_MODE` instead of
+`START_FOLLOWER_MODE`. The firmware also only auto-starts follow mode on boot when 194 is non-zero. So a SPARK
+at CAN ID 0 can't be a leader. REV recommends not using ID 0 at all, since that's the factory default.
 
 ## Enabling
 
